@@ -77,4 +77,47 @@ describe('InteractionSystem', () => {
     expect(waiter.carrying).toBe('samsa');
     expect(kitchen.orders).toHaveLength(0);
   });
+
+  it('clicking the table tile selects a customer in WaitingForOrder state', async () => {
+    const { waiter, kitchen, system, gridMap } = setup();
+    const customer = new Customer('c1', 12, 1);
+    customer.assignedTable = { row: 3, col: 4 };
+    customer.state = 'WaitingForOrder';
+    customer.gridPos = { row: 4, col: 4 }; // approach tile for table (3,4)
+
+    // Click the actual table tile, not the approach tile
+    const { x, y } = toScreen(3, 4);
+    await system.handleClick(x, y, waiter, [customer], kitchen);
+
+    // _takeOrder sets state to 'TakingOrder' then setPath overwrites with 'Moving'
+    // Verify waiter is moving (path was set) — not Idle (which would mean the click was ignored)
+    expect(waiter.state).toBe('Moving');
+    expect(waiter.path.length).toBeGreaterThan(0);
+  });
+
+  it('_seatCustomer arrival callback is a no-op if customer became Angry', async () => {
+    const { waiter, kitchen, system, gridMap } = setup();
+    const customer = new Customer('c1', 12, 1);
+
+    // Enter seating flow
+    const { x: cx, y: cy } = toScreen(12, 1);
+    await system.handleClick(cx, cy, waiter, [customer], kitchen);
+
+    // Click table at (3,4)
+    const { x: tx, y: ty } = toScreen(3, 4);
+    await system.handleClick(tx, ty, waiter, [customer], kitchen);
+
+    // Customer goes Angry before waiter arrives
+    customer.state = 'Angry';
+    customer.path = [];
+
+    // Drain waiter path (simulate waiter arriving)
+    const steps = waiter.path.length;
+    for (let i = 0; i < steps; i++) waiter.update(250);
+
+    // Customer should still be Angry, table should NOT be occupied
+    expect(customer.state).toBe('Angry');
+    expect(customer.assignedTable).toBeNull();
+    expect(gridMap.getTile(3, 4).occupied).toBe(false);
+  });
 });

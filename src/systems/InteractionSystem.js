@@ -13,9 +13,12 @@ export class InteractionSystem {
     if (row < 0 || row >= GRID_ROWS || col < 0 || col >= GRID_COLS) return;
 
     const tile = this._gridMap.getTile(row, col);
-    const clickedCustomer = customers.find(
-      c => c.gridPos.row === row && c.gridPos.col === col && c.path.length === 0
-    );
+    const clickedCustomer = customers.find(c => {
+      if (c.path.length !== 0) return false;
+      if (c.gridPos.row === row && c.gridPos.col === col) return true;
+      if (c.assignedTable && c.assignedTable.row === row && c.assignedTable.col === col) return true;
+      return false;
+    });
 
     // Seating flow: waiting for table selection
     if (this.pendingSeating) {
@@ -85,6 +88,7 @@ export class InteractionSystem {
     );
     waiter.state = 'SeatingCustomer';
     waiter.setPath(waiterPath.slice(1), () => {
+      if (customer.state !== 'WaitingAtEntrance') return;  // customer left (angry/left) between clicks
       customer.assignedTable = tablePos;
       this._gridMap.setOccupied(tablePos.row, tablePos.col, true);
       customer.state = 'WalkingToTable';
