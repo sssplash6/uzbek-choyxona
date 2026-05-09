@@ -1,5 +1,4 @@
 import EasyStar from 'easystarjs';
-import { GridMap } from '../grid/GridMap.js';
 
 export class Pathfinder {
   constructor(gridMap) {
